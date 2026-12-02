@@ -1035,10 +1035,11 @@ async def bulk_edit_caption_handler(message: Message):
                 last_error = str(exc)[:180]
                 log.exception("Unexpected bulk caption edit error user=%s message=%s", user_id, msg_id)
 
-            if (msg_id - start_id + 1) % 25 == 0 or msg_id == end_id:
+            processed = msg_id - start_id + 1
+            total = max(1, end_id - start_id + 1)
+            # Update every message for small ranges, every 5 messages for larger ranges.
+            if processed % (1 if total <= 25 else 5) == 0 or msg_id == end_id:
                 with suppress(Exception):
-                    processed = min(end_id - start_id + 1, msg_id - start_id + 1)
-                    total = max(1, end_id - start_id + 1)
                     percent = processed * 100 / total
                     filled = min(20, int(percent / 5))
                     progress_bar = "━" * filled + "─" * (20 - filled)
@@ -1046,18 +1047,24 @@ async def bulk_edit_caption_handler(message: Message):
                         "<b>✦ BULK CAPTION EDITOR</b>\n"
                         f"<code>{progress_bar}</code>  <b>{percent:.1f}%</b>\n"
                         f"Processed: <b>{processed:,}/{total:,}</b>\n"
-                        f"Edited: <b>{edited:,}</b>  |  Skipped: <b>{skipped:,}</b>  |  Failed: <b>{failed:,}</b>"
+                        f"Edited: <b>{edited:,}</b>  |  Skipped: <b>{skipped:,}</b>  |  Failed: <b>{failed:,}</b>",
+                        parse_mode="HTML",
                     )
 
+        total = max(1, end_id - start_id + 1)
+        final_bar = "━" * 20
         summary = (
-            "Bulk source caption editing finished.\n"
-            f"Range: {start_id}–{end_id}\n"
-            f"Edited: {edited}\nSkipped (no caption-capable media/deleted posts): {skipped}\n"
-            f"Failed (permissions or Telegram errors): {failed}"
+            "<b>✦ BULK CAPTION EDITOR — COMPLETE</b>\n"
+            f"<code>{final_bar}</code>  <b>100%</b>\n"
+            f"Processed: <b>{total:,}/{total:,}</b>\n"
+            f"Range: <b>{start_id}–{end_id}</b>\n"
+            f"Edited: <b>{edited}</b>\n"
+            f"Skipped: <b>{skipped}</b>\n"
+            f"Failed: <b>{failed}</b>"
         )
         if last_error:
             summary += f"\nLast error: {last_error}"
-        await status.edit_text(summary)
+        await status.edit_text(summary, parse_mode="HTML")
     except Exception as exc:
         log.exception("Bulk caption job failed for user %s", user_id)
         await status.edit_text(f"Bulk edit stopped: {str(exc)[:300]}")
@@ -1277,15 +1284,15 @@ async def build_status_dashboard(uid: int):
 
     if not is_active:
         return (
-            "✦ <b>M U L T I  ·  F O R W A R D E R</b>\\n"
-            "<i>Live personal status dashboard</i>\\n"
-            "━━━━━━━━━━━━━━━━━━━━\\n\\n"
-            "◉ <b>FORWARDING STATUS</b>\\n"
-            "├ Status · <b>IDLE</b>\\n"
-            "├ Active Tasks · 0\\n"
-            "└ No forwarding task is running.\\n\\n"
-            f"⚡ <b>FORWARDING SPEED</b>\\n└ {delay:g}s delay per message\\n\\n"
-            f"{system_stats}\\n\\n"
+            "✦ <b>M U L T I  ·  F O R W A R D E R</b>\n"
+            "<i>Live personal status dashboard</i>\n"
+            "━━━━━━━━━━━━━━━━━━━━\n\n"
+            "◉ <b>FORWARDING STATUS</b>\n"
+            "├ Status · <b>IDLE</b>\n"
+            "├ Active Tasks · 0\n"
+            "└ No forwarding task is running.\n\n"
+            f"⚡ <b>FORWARDING SPEED</b>\n└ {delay:g}s delay per message\n\n"
+            f"{system_stats}\n\n"
             "<i>Use /forward to start · /history to view completed tasks</i>",
             "idle",
         )
