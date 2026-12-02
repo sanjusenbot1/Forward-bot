@@ -1035,11 +1035,18 @@ async def bulk_edit_caption_handler(message: Message):
                 last_error = str(exc)[:180]
                 log.exception("Unexpected bulk caption edit error user=%s message=%s", user_id, msg_id)
 
-            if (msg_id - start_id + 1) % 25 == 0:
+            if (msg_id - start_id + 1) % 25 == 0 or msg_id == end_id:
                 with suppress(Exception):
+                    processed = min(end_id - start_id + 1, msg_id - start_id + 1)
+                    total = max(1, end_id - start_id + 1)
+                    percent = processed * 100 / total
+                    filled = min(20, int(percent / 5))
+                    progress_bar = "━" * filled + "─" * (20 - filled)
                     await status.edit_text(
-                        f"Bulk caption editing in progress…\nProcessed: {msg_id - start_id + 1}/{end_id - start_id + 1}\n"
-                        f"Edited: {edited} | Skipped: {skipped} | Failed: {failed}"
+                        "<b>✦ BULK CAPTION EDITOR</b>\n"
+                        f"<code>{progress_bar}</code>  <b>{percent:.1f}%</b>\n"
+                        f"Processed: <b>{processed:,}/{total:,}</b>\n"
+                        f"Edited: <b>{edited:,}</b>  |  Skipped: <b>{skipped:,}</b>  |  Failed: <b>{failed:,}</b>"
                     )
 
         summary = (
@@ -1292,7 +1299,8 @@ async def build_status_dashboard(uid: int):
     remaining = max(0, total - processed)
     percent = (processed / total * 100) if total else 0
     filled = min(20, max(0, int(percent // 5)))
-    bar = "▰" * filled + "▱" * (20 - filled)
+    # Thin, clean line-style progress bar for Telegram status messages.
+    bar = "━" * filled + "─" * (20 - filled)
     success = int(live.get("success_count", row.get("success_count", 0)))
     failed = int(live.get("failed_count", row.get("failed_count", 0)))
     skipped = int(live.get("skipped_count", row.get("skipped_count", 0)))
@@ -1303,7 +1311,7 @@ async def build_status_dashboard(uid: int):
         "━━━━━━━━━━━━━━━━━━━━\n\n"
         "◉ <b>FORWARDING TASK</b>\n"
         f"├ Status · <b>{status}</b>\n"
-        f"├ Progress · {bar} <b>{percent:.1f}%</b>\n"
+        f"├ Progress · <code>{bar}</code> <b>{percent:.1f}%</b>\n"
         f"├ Messages · {processed:,}/{total:,}\n"
         f"├ Remaining · {remaining:,}\n"
         f"├ Success · <b>{success:,}</b>\n"
